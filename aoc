@@ -1,0 +1,160 @@
+#!/bin/sh
+# Advent of Code driver for Chimera. Puzzle files live in <year>/.
+#
+#   ./aoc init YEAR                  create YEAR/ with its own YEAR/aoc wrapper
+#   ./aoc [YEAR] new   DD            scaffold YEAR/days/dayDD.chi, samples/ and expected/ files
+#   ./aoc [YEAR] fetch DD            download YEAR/inputs/dayDD.txt (needs .aoc-session or AOC_SESSION)
+#   ./aoc [YEAR] run   DD [sample]   run a day on inputs/ (or samples/ with "sample")
+#   ./aoc [YEAR] check [DD...]       run days against samples/ and compare expected/
+#
+# YEAR is the first argument, else $AOC_YEAR, else the year folder you are in.
+# Each YEAR/aoc is a thin wrapper that calls this script with its year fixed.
+# Compiler lookup: $CHIMERA, then `chimera` on PATH, then the local checkout.
+set -eu
+
+start=$PWD
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$root"
+
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+case "${1:-}" in
+    [0-9][0-9][0-9][0-9]) year=$1; shift ;;
+    *) year=${AOC_YEAR:-} ;;
+esac
+if [ -z "$year" ]; then
+    case "$start" in
+        "$root"/[0-9][0-9][0-9][0-9]|"$root"/[0-9][0-9][0-9][0-9]/*)
+            year=${start#"$root"/}; year=${year%%/*} ;;
+    esac
+fi
+
+compiler() {
+    if [ -n "${CHIMERA:-}" ]; then printf '%s' "$CHIMERA"
+    elif command -v chimera >/dev/null 2>&1; then command -v chimera
+    else printf '%s' "$HOME/repos/zig/chimera-lang/zig-out/bin/chimera"
+    fi
+}
+
+# Normalizes "1" or "01" to "01" and rejects anything outside 1-25.
+day_number() {
+    case "${1:-}" in
+        [1-9]) printf '0%s' "$1" ;;
+        0[1-9]|1[0-9]|2[0-5]) printf '%s' "$1" ;;
+        *) die "Use a day number from 1 to 25, e.g. 1 or 09." ;;
+    esac
+}
+
+need_compiler() {
+    chi=$(compiler)
+    [ -x "$chi" ] || die "Missing Chimera executable: $chi
+Build it once (zig build in the chimera-lang repo) or set CHIMERA=/path/to/chimera."
+}
+
+# Creates whatever is missing of a year folder: directories, common.chi and the
+# year's own ./aoc wrapper. Existing files are left alone.
+scaffold_year() {
+    for dir in days samples expected inputs; do
+        mkdir -p "$year/$dir"
+    done
+    for dir in samples expected inputs; do
+        [ -e "$year/$dir/.gitkeep" ] || : > "$year/$dir/.gitkeep"
+    done
+    [ -e "$year/days/common.chi" ] || cp tools/common.chi.tmpl "$year/days/common.chi"
+    if [ ! -e "$year/aoc" ]; then
+        sed "s/YEAR/$year/g" tools/aoc.tmpl > "$year/aoc"
+        chmod +x "$year/aoc"
+    fi
+}
+
+cmd_init() {
+    # Accepts "./aoc init 2027" as well as "./aoc 2027 init".
+    case "${1:-}" in
+        '') ;;
+        [0-9][0-9][0-9][0-9]) year=$1 ;;
+        *) die "Use a four digit year, e.g. ./aoc init 2027." ;;
+    esac
+    [ -n "$year" ] || die "Give a year: ./aoc init 2027."
+    existed=no; [ ! -d "$year" ] || existed=yes
+    scaffold_year
+    if [ "$existed" = yes ]; then
+        printf 'Updated %s/ (missing files added).\n' "$year"
+    else
+        printf 'Created %s/. Next: ./aoc %s new 1, or %s/aoc new 1.\n' "$year" "$year" "$year"
+    fi
+}
+
+cmd_new() {
+    day=$(day_number "${1:-}")
+    file=$year/days/day$day.chi
+    [ ! -e "$file" ] || die "$file already exists."
+    scaffold_year
+    sed "s/NN/$day/g" tools/day.chi.tmpl > "$file"
+    : > "$year/samples/day$day.txt"
+    : > "$year/expected/day$day.txt"
+    printf 'Created %s\nPaste the example into %s/samples/day%s.txt and its answers into %s/expected/day%s.txt.\n' "$file" "$year" "$day" "$year" "$day"
+}
+
+cmd_fetch() {
+    day=$(day_number "${1:-}")
+    # AOC_SESSION wins; otherwise read the git-ignored .aoc-session file.
+    if [ -z "${AOC_SESSION:-}" ] && [ -f .aoc-session ]; then
+        AOC_SESSION=$(tr -d '[:space:]' < .aoc-session)
+    fi
+    [ -n "${AOC_SESSION:-}" ] || die "Put your adventofcode.com session cookie value in .aoc-session, or set AOC_SESSION."
+    out=$year/inputs/day$day.txt
+    [ ! -e "$out" ] || die "$out already exists."
+    mkdir -p "$year/inputs"
+    # AoC asks automated clients to identify themselves; set AOC_USER_AGENT to add your contact.
+    curl --fail --silent --show-error \
+        --user-agent "${AOC_USER_AGENT:-chimera-aoc input fetcher}" \
+        --cookie "session=$AOC_SESSION" \
+        --output "$out" "https://adventofcode.com/$year/day/${day#0}/input"
+    printf 'Saved %s\n' "$out"
+}
+
+cmd_run() {
+    day=$(day_number "${1:-}")
+    source=inputs
+    [ "${2:-}" != sample ] || source=samples
+    input=$year/$source/day$day.txt
+    [ -f "$input" ] || die "Missing $input"
+    need_compiler
+    "$chi" "$year/days/day$day.chi" < "$input"
+}
+
+cmd_check() {
+    if [ "$#" -eq 0 ]; then
+        set --
+        for expected in "$year"/expected/day*.txt; do
+            [ -s "$expected" ] || continue
+            name=${expected#"$year"/expected/day}
+            set -- "$@" "${name%.txt}"
+        done
+        [ "$#" -gt 0 ] || die "No $year/expected/dayNN.txt answers recorded yet."
+    fi
+    need_compiler
+    for arg do
+        day=$(day_number "$arg")
+        actual=$("$chi" "$year/days/day$day.chi" < "$year/samples/day$day.txt")
+        expected=$(cat "$year/expected/day$day.txt"; printf 'exit code: 0\n')
+        if [ "$actual" != "$expected" ]; then
+            printf 'FAIL day %s\nExpected:\n%s\nActual:\n%s\n' "$day" "$expected" "$actual" >&2
+            exit 1
+        fi
+        printf 'PASS day %s\n' "$day"
+    done
+}
+
+case "${1:-}" in
+    new|fetch|run|check) [ -n "$year" ] || die "Give a year: ./aoc 2026 $1 ..., set AOC_YEAR, or run from inside a year folder." ;;
+esac
+
+case "${1:-}" in
+    init)  shift; cmd_init "$@" ;;
+    new)   shift; cmd_new "$@" ;;
+    fetch) shift; cmd_fetch "$@" ;;
+    run)   shift; cmd_run "$@" ;;
+    check) shift; cmd_check "$@" ;;
+    *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

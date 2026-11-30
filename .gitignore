@@ -1,0 +1,20 @@
+# Personal puzzle inputs must not be redistributed (see adventofcode.com/about#faq_copying)
+*/inputs/*
+!*/inputs/.gitkeep
+
+# AoC session cookie (secret)
+.aoc-session
+
+# Chimera build/run artifacts
+prog
+main
+*.o
+chimera.asm
+.chimera-cache/
+.chimera-run-*
+
+# Editors / misc
+.vscode/
+.history/
+.venv/
+__pycache__/

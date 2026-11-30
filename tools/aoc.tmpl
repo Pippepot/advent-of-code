@@ -1,0 +1,13 @@
+#!/bin/sh
+# Advent of Code YEAR: runs the root ./aoc with the year fixed.
+#
+#   ./aoc new   DD            scaffold days/dayDD.chi, samples/ and expected/ files
+#   ./aoc fetch DD            download inputs/dayDD.txt
+#   ./aoc run   DD [sample]   run a day on inputs/ (or samples/ with "sample")
+#   ./aoc check [DD...]       run days against samples/ and compare expected/
+#
+# Works from any directory. See ../aoc for the details.
+set -eu
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "$here/../aoc" YEAR "$@"

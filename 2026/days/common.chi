@@ -1,0 +1,4 @@
+import std.files
+
+func puzzle_input() String
+    return std.files.read_text("/dev/stdin") catch -> panic "cannot read puzzle input from stdin"
