@@ -1,11 +1,9 @@
 import std.text.{parse_int}
 func day01(input: StringView, descending: bool) int
-    var lines = input.lines()
     var counts: Map(int, int) = [:]
-    for l in lines
+    for l in input.lines()
         var i = parse_int(l) catch -> panic
-        var val = counts.get_or_insert(i, 0) catch -> panic
-        counts[i] = val + 1
+        counts.get_or_insert(i, 0) += 1
     
     var it = [(if descending -> -v.1 else v.1, v.0) for v in counts.iter()]
     it.sort()

@@ -1,0 +1,49 @@
+func day02_part1(input: StringView) int
+    const pattern = "roygbv"
+    const pl = pattern.length()
+    var dist = 0
+    
+    for c in input.trim()
+        const i = pattern.find(c) else panic
+        var mod = dist % pl
+        const last = dist
+        if mod >= i
+            dist += pl
+        dist += i-mod
+    return dist
+
+func day02_part2(input: StringView) int
+    const pattern = "roygbv"
+    const pl = pattern.length()
+    var dist = 0
+    var counts: Map(int, int) = [:]
+
+    for c in input.trim()
+        const i = pattern.find(c) else panic
+        counts.get_or_insert(i, 0) += 1
+    
+    loop
+        if counts.length() == 0 -> break
+        const mod = dist % pl
+        var next_i = -1
+        var max_dist = 0
+        for (i, count) in counts
+            var d = if i <= mod
+                pl+i-mod
+            else 
+                i-mod
+            
+            if d > max_dist
+                max_dist = d
+                next_i = i
+        dist += max_dist + pl * (counts[next_i]-1)
+        counts.remove(next_i)
+    
+    return dist
+
+func day02()
+    const input = puzzle_input()
+    print(day02_part1(input.view()))
+    print(day02_part2(input.view()))
+
+day02()
