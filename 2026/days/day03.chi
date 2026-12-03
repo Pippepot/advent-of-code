@@ -1,0 +1,41 @@
+func build_positions(input: StringView) List((int, int))
+    return [
+        (x, y)
+        for (y, line) in enumerate(input.lines())
+        for (x, char) in enumerate(line)
+        if char == "#"
+    ]
+
+func rotate(a: (int, int)) (int, int)
+    return (-a.1, a.0)
+
+func sub(a: (int, int), b: (int, int)) (int, int)
+    return (a.0 - b.0, a.1 - b.1)
+
+func add(a: (int, int), b: (int, int)) (int, int)
+    return (b.0 + a.0, b.1 + a.1)
+
+func day03(input: StringView, part1: bool) int
+    var positions = build_positions(input)
+
+    var boxes: Set(Array((int, int), 4)) = []
+    for (i, p1) in enumerate(positions)
+        for p2 in positions[i+1..]
+            if part1 and p1.1 <> p2.1 -> continue
+
+            var step = sub(p2, p1)
+            var rot = rotate(step)
+            var p3 = add(p2, rot)
+            if not p3 in positions -> continue
+            var rot2 = rotate(rot)
+            var p4 = add(p3, rot2)
+            if not p4 in positions -> continue
+
+            var key = [p1, p2, p3, p4]
+            key.sort()
+            boxes.insert(key)
+    return boxes.length()
+
+const input = puzzle_input()
+print(day03(input.view(), true))
+print(day03(input.view(), false))
