@@ -1,0 +1,61 @@
+import std.math.{mod}
+
+func oct(x: int) int
+    var out = ""
+    var cur = x
+    loop
+        var rem = mod(cur, 8)
+        out = String(rem) + out
+        cur /= 8
+        if cur == 0 -> return parse_int(out) catch -> panic
+
+func replace_num(x: int, a: StringView, b: StringView) int
+    var s = String(x)
+    s = s.replace(a, b)
+    return parse_int(s) catch -> panic
+
+func parse_buttons(input: StringView) List(func(int) int)
+    var cases = input.split(" ")
+    var out: List(func(int) int) = []
+    for c in cases
+        var trimmed = c[1..^1]
+        match trimmed
+            _ and trimmed[0] == "*" ->
+                const mul = parse_int(trimmed[1..]) catch -> panic
+                out.append((x: int) => x * mul)
+            _ and trimmed[0] == "/" ->
+                const div = parse_int(trimmed[1..]) catch -> panic
+                out.append((x: int) => x / div)
+            "bksp" -> out.append((x: int) => x / 10)
+            "oct" -> out.append(oct)
+            _ and trimmed.contains("->") ->
+                out.append((x: int) => replace_num(x, trimmed[0], trimmed[3]))
+            _ ->
+                const y = parse_int(trimmed) catch -> panic
+                out.append((x: int) => x * 10 + y)
+    return out^
+
+func recurse_buttons(x:int, mut distinct:Set(int), buttons: List(func(int) int), limit: int | none)
+    if limit is int and limit == 0 -> return
+    for button in buttons
+        var y = button(x)
+        if y in distinct -> continue
+        if limit is none and y > 9999 -> continue
+        distinct.insert(y)
+        recurse_buttons(y, distinct, buttons, if limit is int -> limit-1 else none)
+
+func day05_sum_possible(buttons: List(func(int) int), limit: int | none) int
+    var distinct:Set(int) = []
+    recurse_buttons(0, distinct, buttons, limit)
+    var sum = 0
+    for d in distinct
+        sum += d
+    return sum
+
+func day05()
+    const input = puzzle_input()
+    const buttons = parse_buttons(input)
+    print(day05_sum_possible(buttons, 3))
+    print(day05_sum_possible(buttons, none))
+
+day05()
