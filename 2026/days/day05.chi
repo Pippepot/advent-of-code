@@ -1,13 +1,8 @@
 import std.math.{mod}
 
 func oct(x: int) int
-    var out = ""
-    var cur = x
-    loop
-        var rem = mod(cur, 8)
-        out = String(rem) + out
-        cur /= 8
-        if cur == 0 -> return parse_int(out) catch -> panic
+    if x == 0 -> return 0
+    return oct(x / 8) * 10 + mod(x, 8)
 
 func replace_num(x: int, a: StringView, b: StringView) int
     var s = String(x)

@@ -1,0 +1,128 @@
+import std.math.{gcd}
+
+static Relation =
+      .At: Point
+    | .From: (String, Point)
+    | .Between: (String, String)
+
+func parse_clues(input: String) List((String, Relation))
+    var clues: List((String, Relation)) = []
+    for line in input.lines()
+        if line.length() == 0 -> continue
+        const words = line.split(" ")
+        if words[2] == "between"
+            clues.append((words[0], Relation.Between{(words[3], words[5])}))
+            continue
+
+        const at = words[2] == "at"
+        const coords = (if at -> words[3] else words[2]).split(",")
+        const x = parse_int(coords[0]) catch -> panic
+        const y = parse_int(coords[1]) catch -> panic
+        const point = Point{x = x, y = y}
+        if at
+            clues.append((words[0], Relation.At{point}))
+        else
+            clues.append((words[0], Relation.From{(words[4], point)}))
+    return clues^
+
+func day07_part1(clues: List((String, Relation))) Point
+    var positions: Map(String, Point) = [:]
+    loop
+        const previous = positions.length()
+        for (node, rel) in clues
+            if node in positions -> continue
+            if rel is Relation.At
+                positions[node] = rel
+            else if rel is Relation.From
+                const (from, offset): (String, Point) = rel
+                if not from in positions -> continue
+                positions[node] = positions[from] + offset
+            else if rel is Relation.Between
+                const (a, b): (String, String) = rel
+                if not a in positions or not b in positions -> continue
+                positions[node] = positions[b] + (positions[a] - positions[b]) / 2
+        if "SHOVEL" in positions -> return positions["SHOVEL"]
+        if positions.length() == previous -> panic "cannot locate SHOVEL"
+
+func day07_column(mut columns: Map(String, int), name: String) int
+    const next = columns.length()
+    return columns.get_or_insert(name.clone(), next)
+
+func day07_format_coordinate(numerator: int, denominator: int) String
+    if numerator % denominator == 0 -> return String(numerator / denominator)
+    const common = gcd(numerator, denominator)
+    const divisor = if denominator < 0 -> -common else common
+    return "${numerator / divisor}/${denominator / divisor}"
+
+func day07_part2(clues: List((String, Relation))) String
+    const x_column = 0
+    var columns: Map(String, int) = ["X": x_column]
+    var pivots: Map(int, (Map(int, int), Point)) = [:]
+    const zero = Point{x = 0, y = 0}
+
+    for (name, rel) in clues
+        const node = day07_column(columns, name)
+        var coefficients: Map(int, int) = [:]
+        var rhs = zero
+        if rel is Relation.At
+            const position: Point = rel
+            coefficients[node] = 1
+            rhs = position
+        else if rel is Relation.From
+            const (from, offset): (String, Point) = rel
+            coefficients[node] = 1
+            coefficients.get_or_insert(day07_column(columns, from), 0) -= 1
+            rhs = offset
+        else if rel is Relation.Between
+            const (a, b): (String, String) = rel
+            coefficients[node] = 2
+            coefficients.get_or_insert(day07_column(columns, a), 0) -= 1
+            coefficients.get_or_insert(day07_column(columns, b), 0) -= 1
+
+        loop
+            var pivot = -1
+            for (column, coefficient) in coefficients
+                if coefficient <> 0 and column > pivot -> pivot = column
+            if pivot == -1
+                if rhs <> zero -> panic "inconsistent landmark clues"
+                break
+            if not pivot in pivots
+                pivots[pivot] = (coefficients^, rhs)
+                break
+
+            ref existing = pivots[pivot]
+            const leading = coefficients[pivot]
+            const existing_leading = existing.0[pivot]
+            const common = gcd(leading, existing_leading)
+            const row_scale = existing_leading / common
+            const pivot_scale = leading / common
+
+            var reduced: Map(int, int) = [:]
+            for (column, coefficient) in coefficients
+                reduced[column] = row_scale * coefficient
+            for (column, coefficient) in existing.0
+                reduced.get_or_insert(column, 0) -= pivot_scale * coefficient
+            rhs = rhs * row_scale - existing.1 * pivot_scale
+
+            var divisor = gcd(rhs.x, rhs.y)
+            for (_, coefficient) in reduced
+                divisor = gcd(divisor, coefficient)
+            if divisor == 0 -> break
+            rhs = rhs / divisor
+            coefficients = [:]
+            for (column, coefficient) in reduced
+                if coefficient <> 0 -> coefficients[column] = coefficient / divisor
+
+    if not x_column in pivots -> return ""
+    ref solution = pivots[x_column]
+    const denominator = solution.0[x_column]
+    const numerator = solution.1
+    if numerator.x % denominator == 0 and numerator.y % denominator == 0
+        return numerator / denominator
+    const x = day07_format_coordinate(numerator.x, denominator)
+    const y = day07_format_coordinate(numerator.y, denominator)
+    return "${x},${y}"
+
+const clues = parse_clues(puzzle_input())
+print(day07_part1(clues))
+print(day07_part2(clues))

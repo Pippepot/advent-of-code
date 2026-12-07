@@ -1,3 +1,5 @@
+import std.iteration.{chunks}
+
 func day04_part1(input: StringView) int
     var sum = 0
     for line in input.lines()
@@ -10,29 +12,20 @@ func day04_part2(input: StringView) int
     return day4_solve(line)
 
 func day4_solve(line: StringView) int
-    for seq_len in 1..=line.length()
-        var seq = [" " for _ in 0..seq_len]
+    const bytes = line.as_bytes()
+    for seq_len in 1..=bytes.length()
+        var seq = [' ' for _ in 0..seq_len]
 
-        var window = 0
         var invalid = false
-        loop
-            if window >= line.length()
-                break
-            
-            for i in 0..seq_len
-                if window + i >= line.length()
-                    break
-                
-                var char = line[window + i]
-                if char == "?" -> continue
-                if seq[i] == " " -> seq[i] = char
+        for chunk in chunks(bytes, seq_len)
+            for (i, char) in enumerate(chunk)
+                if char == '?' -> continue
+                if seq[i] == ' ' -> seq[i] = char
                 if seq[i] == char -> continue
                 invalid = true
                 break
-            
             if invalid -> break
-            window += seq_len
-        
+
         if not invalid
             return seq_len
     return 0

@@ -1,38 +1,31 @@
-func build_positions(input: StringView) List((int, int))
+func build_positions(input: StringView) List(Point)
     return [
-        (x, y)
+        Point{x = x, y = y}
         for (y, line) in enumerate(input.lines())
         for (x, char) in enumerate(line)
         if char == "#"
     ]
 
-func rotate(a: (int, int)) (int, int)
-    return (-a.1, a.0)
-
-func sub(a: (int, int), b: (int, int)) (int, int)
-    return (a.0 - b.0, a.1 - b.1)
-
-func add(a: (int, int), b: (int, int)) (int, int)
-    return (b.0 + a.0, b.1 + a.1)
-
 func day03(input: StringView, part1: bool) int
     var positions = build_positions(input)
 
-    var boxes: Set(Array((int, int), 4)) = []
+    var boxes: Set(Array(int, 8)) = []
     for (i, p1) in enumerate(positions)
         for p2 in positions[i+1..]
-            if part1 and p1.1 <> p2.1 -> continue
+            if part1 and p1.y <> p2.y -> continue
 
-            var step = sub(p2, p1)
-            var rot = rotate(step)
-            var p3 = add(p2, rot)
-            if not p3 in positions -> continue
-            var rot2 = rotate(rot)
-            var p4 = add(p3, rot2)
-            if not p4 in positions -> continue
+            var rot = (p2 - p1).rotate()
+            var p3 = p2 + rot
+            if positions.index(p3, Point.==) is none -> continue
+            var p4 = p3 + rot.rotate()
+            if positions.index(p4, Point.==) is none -> continue
 
-            var key = [p1, p2, p3, p4]
-            key.sort()
+            var corners = [p1, p2, p3, p4]
+            corners.sort(Point.<)
+            var key = Array(int, 8).filled(0)
+            for (index, point) in enumerate(corners)
+                key[2 * index] = point.x
+                key[2 * index + 1] = point.y
             boxes.insert(key)
     return boxes.length()
 

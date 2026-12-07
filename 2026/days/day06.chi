@@ -1,0 +1,117 @@
+import std.iteration.{zip}
+
+func shortest_path(start: int, target: int, connec: Map(int, List(int))) List(int)
+    var visited = Set(int).new()
+    var to_visit:List(List(int)) = [[start]]
+
+    loop
+        if to_visit.length() == 0 -> panic
+        const node_list = to_visit[0].clone()
+        to_visit.remove_at(0)
+
+        var node = node_list[^1]
+        if node in visited
+            continue
+        visited.insert(node)
+
+        if node == target
+            return node_list^
+        
+        for adj in connec[node]
+            var newlist = node_list.clone()
+            newlist.append(adj)
+            to_visit.append(newlist^)
+
+func rotate_flip(coord: Point, center: Point, flip: bool, rot: int) Point
+    var rotated = if flip -> Point{x = coord.y, y = coord.x} else coord
+    for _ in 0..rot
+        const offset = rotated - center
+        rotated = center + Point{x = offset.y, y = -offset.x}
+    return rotated
+
+func day06()
+    const input = puzzle_input()
+    var connec: Map(int, List(int)) = [:]
+    for l in input.lines()
+        const pair = l.split("-")
+        var fst = parse_int(pair[0]) catch -> panic
+        var snd = [(parse_int(n) catch -> panic) for n in pair[1].split(",")]
+        for n in snd
+            connec.get_or_insert(fst, []).append(n)
+            connec.get_or_insert(n, []).append(fst)
+
+
+    var corners:List(int) = []
+    var corners2:Set(int) = []
+    for (k, v) in connec
+        if v.length() == 2
+            corners.append(k)
+
+    var top_left: int = corners[0]
+    var bot_left: int = corners[0]
+    var top_right: int = corners[0]
+    var bot_right: int = corners[0]
+    var c1 = shortest_path(top_left, corners[1], connec)
+    var c2 = shortest_path(top_left, corners[2], connec)
+    var c3 = shortest_path(top_left, corners[3], connec)
+    if c1.length() < c2.length()
+        bot_right = corners[2]
+        bot_left = corners[1]
+        top_right = corners[3]
+    else if c2.length() < c3.length()
+        bot_right = corners[3]
+        bot_left = corners[1]
+        top_right = corners[2]
+    else
+        bot_right = corners[1]
+        bot_left = corners[2]
+        top_right = corners[3]
+    
+    var left_path = shortest_path(top_left, bot_left, connec)
+    var right_path = shortest_path(top_right, bot_right, connec)
+    var mid_l = left_path[left_path.length() / 2]
+    var mid_r = right_path[right_path.length() / 2]
+    var center = shortest_path(mid_l, mid_r, connec)
+    var midpoint = center[center.length()/2]
+    print(midpoint)
+
+    var grid = List(List(int)).new()
+    for (l, r) in zip(left_path, right_path)
+        grid.append(shortest_path(l, r, connec))
+    
+    var p1 = Point{x = 36, y = 13}
+    var p2 = Point{x = 7, y = 31}
+    var p3 = Point{x = 31, y = 4}
+    var mid = Point{x = 0, y = 0}
+    var p2026 = Point{x = 0, y = 0}
+    for (y, g) in enumerate(grid)
+        for (x, p) in enumerate(g)
+            if p == 1 -> p1 = Point{x = x, y = y}
+            if p == 2 -> p2 = Point{x = x, y = y}
+            if p == 3 -> p3 = Point{x = x, y = y}
+            if p == midpoint -> mid = Point{x = x, y = y}
+            if p == 2026 -> p2026 = Point{x = x, y = y}
+
+    var tp1 = Point{x = 47, y = 30}
+    var tp2 = Point{x = 29, y = 59}
+    var tp3 = Point{x = 56, y = 35}
+
+    for r in 0..4
+        for flip in [false, true]
+            var p1rf = rotate_flip(p1, mid, flip, r)
+            var p1off = tp1 - p1rf
+
+            var p2rf = rotate_flip(p2, mid, flip, r)
+            p2rf = p1off + p2rf
+            if p2rf <> tp2 -> continue
+
+            var p3rf = rotate_flip(p3, mid, flip, r)
+            p3rf = p1off + p3rf
+            if p3rf <> tp3 -> continue
+
+            var p2026rf = rotate_flip(p2026, mid, flip, r)
+            p2026rf = p1off + p2026rf
+            print("${p2026rf}")
+            return
+
+day06()

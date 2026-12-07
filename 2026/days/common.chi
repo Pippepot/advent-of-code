@@ -2,3 +2,32 @@ import std.files
 
 func puzzle_input() String
     return std.files.read_text("/dev/stdin") catch -> panic "cannot read puzzle input from stdin"
+
+struct Point
+    copy = trivial
+    pub x: int
+    pub y: int
+
+    func +(imm left: Point, imm right: Point) Point
+        return Point{x = left.x + right.x, y = left.y + right.y}
+
+    func -(imm left: Point, imm right: Point) Point
+        return Point{x = left.x - right.x, y = left.y - right.y}
+
+    func *(imm self: Point, imm factor: int) Point
+        return Point{x = self.x * factor, y = self.y * factor}
+
+    func /(imm self: Point, imm divisor: int) Point
+        return Point{x = self.x / divisor, y = self.y / divisor}
+
+    func ==(imm left: Point, imm right: Point) bool -> left.x == right.x and left.y == right.y
+    func <>(imm left: Point, imm right: Point) bool -> not (left == right)
+    func <(imm left: Point, imm right: Point) bool -> left.x < right.x or (left.x == right.x and left.y < right.y)
+    func <=(imm left: Point, imm right: Point) bool -> not (right < left)
+    func >(imm left: Point, imm right: Point) bool -> right < left
+    func >=(imm left: Point, imm right: Point) bool -> not (left < right)
+
+    func rotate(imm self: Point) Point
+        return Point{x = -self.y, y = self.x}
+
+converter(imm point: Point) String -> "${point.x},${point.y}"
