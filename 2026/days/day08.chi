@@ -1,0 +1,31 @@
+import std.math.{isqrt}
+
+func day08_inverse_map(seed: StringView, psw_start:i64, psw_length:i64, var offset:i64) String
+    offset += psw_start
+    var seed_len = i64(seed.length())
+    var result = ""
+    for i in 0..psw_length
+        var pos = offset+i-1
+        loop
+            if pos < seed_len -> break
+            const len = pos - seed_len
+            const taget_n = (isqrt(8 * len + 1) - 1) / 2 + 1
+            const start = seed_len + ((taget_n * (taget_n - 1)) / 2)
+            const next_pos = 2 * taget_n - 2 - (pos - start)
+            pos = next_pos
+        
+        result.append(seed[wrap(int, pos)])
+    
+    return result
+
+func day08()
+    const input = puzzle_input()
+    const split = input.split("\n")
+    const seed = split[0].split(":")[1].trim()
+    const psw_start = parse_int(split[1].split(":")[1].trim()) catch -> panic
+    const psw_length = parse_int(split[2].split(":")[1].trim()) catch -> panic
+    
+    print(day08_inverse_map(seed, psw_start, psw_length, 0))
+    print(day08_inverse_map(seed, psw_start, psw_length, 100000000000000))
+
+day08()
