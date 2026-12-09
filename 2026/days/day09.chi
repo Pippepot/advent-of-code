@@ -1,0 +1,194 @@
+import std.iteration.{zip}
+static Grid = List(List(String))
+
+func grid_symbol(p: Point, grid: Grid) ref String -> grid[p.y][p.x]
+
+func in_bounds(p: Point, grid: Grid) bool
+    return p.x >= 0 and p.x < grid[0].length() and p.y >= 0 and p.y < grid.length()
+
+func neighbours(p: Point) List(Point)
+    return [Point{x=p.x+1, y=p.y}, Point{x=p.x, y=p.y+1}, Point{x=p.x-1, y=p.y}, Point{x=p.x, y=p.y-1}]
+
+func pipe_ends(p: Point, symbol: StringView) List(Point)
+    const n = neighbours(p)
+    const (right, down, left, up) = (n[0], n[1], n[2], n[3])
+    match symbol
+        "-" -> return [left, right]
+        "|" -> return [down, up]
+        "F" -> return [down, right]
+        "7" -> return [down, left]
+        "L" -> return [up, right]
+        "J" -> return [up, left]
+        _ -> panic "not a pipe: ${symbol}"
+
+func connections(p: Point, grid: Grid) List(Point)
+    match grid_symbol(p, grid)
+        "." -> return neighbours(p)
+        "#" -> return []
+        _ -> return pipe_ends(p, grid_symbol(p, grid))
+
+func piece_between(p: Point, a: Point, b: Point) String
+    for symbol in ["-", "|", "F", "7", "L", "J"]
+        const ends = pipe_ends(p, symbol)
+        if a in ends and b in ends -> return symbol
+    panic "no pipe joins ${a} and ${b} through ${p}"
+
+func links_to(p: Point, grid: Grid) List(Point)
+    return [n for n in neighbours(p) if in_bounds(n, grid) and p in connections(n, grid)]
+
+func is_wire(p: Point, grid: Grid) bool
+    return grid_symbol(p, grid) <> "."
+
+func clone_grid(grid: Grid) Grid
+    var new_grid = Grid.new(grid.length())
+    for row in grid
+        new_grid.append(row.clone())
+    return new_grid^
+
+func has_dots(grid: Grid) bool
+    for row in grid
+        for char in row
+            if char == "." -> return true
+    return false
+
+func propagate(var grid: Grid) Grid | none
+    var queue = Deque(Point).new()
+    for (y, row) in enumerate(grid)
+        for (x, char) in enumerate(row)
+            if char == "." -> queue.push_front(Point{x=x, y=y})
+    loop
+        var p = queue.pop_back() else break
+        if is_wire(p, grid) -> continue
+        var links = links_to(p, grid)
+        if links.length() > 2
+            var wires = [c for c in links if is_wire(c, grid)]
+            if wires.length() > 2 -> return none
+            if wires.length() == 2 -> links = wires^
+        if links.length() < 2 -> return none
+        if links.length() == 2
+            grid[p.y][p.x] = piece_between(p, links[0], links[1])
+            for n in neighbours(p)
+                if in_bounds(n, grid) -> queue.push_front(n)
+    return grid^
+
+func parse_grid(input: StringView) Grid
+    var grid = [[String(x) for x in row] for row in input.lines()]
+    grid[0][0] = "F"
+    grid[0][^1] = "7"
+    grid[^1][0] = "L"
+    grid[^1][^1] = "J"
+    var res = propagate(grid^) else panic "puzzle has no solution"
+    return res^
+
+func score(grid: Grid) i64
+    var sum: i64 = 0
+    for (y, row) in enumerate(grid)
+        for (x, char) in enumerate(row)
+            var value: i64 = match char
+                "." -> 0
+                "#" -> 0
+                "-" -> 3
+                "|" -> 2
+                "F" -> 5
+                "7" -> 7
+                "L" -> 11
+                "J" -> 13
+                _ -> panic
+            sum += value * (1 + y + x * 1000)
+    return sum
+
+func options(p: Point, from: Point, grid: Grid) List(String) | none
+    var links = [c for c in links_to(p, grid) if c <> from]
+    var wires = [c for c in links if is_wire(c, grid)]
+    if wires.length() > 1 -> return none
+    if wires.length() == 1 -> links = wires^
+    return [piece_between(p, from, c) for c in links]
+
+func option_count(p: Point, from: Point, grid: Grid) int
+    var opts = options(p, from, grid) else return 0
+    return opts.length()
+
+func find_seed(grid: Grid) (Point, Point) | none
+    for (y, row) in enumerate(grid)
+        var x = row.index(".")
+        if not (x is int) -> continue
+        const seed = Point{x=x, y=y}
+        var links = [c for c in links_to(seed, grid)]
+        var wires = [c for c in links if is_wire(c, grid)]
+        if wires.length() > 2 -> continue
+        if wires.length() > 0 -> return (seed, wires[0])
+    return none
+
+func changed_cells(before: Grid, after: Grid) List(Point)
+    var cells = List(Point).new()
+    for (y, (r1, r2)) in enumerate(zip(before, after))
+        for (x, (c1, c2)) in enumerate(zip(r1, r2))
+            if c1 <> c2 -> cells.append(Point{x=x, y=y})
+    return cells^
+
+func next_point(p: Point, from: Point, grid: Grid) Point | none
+    const symbol = grid_symbol(p, grid)
+    if symbol == "." or symbol == "#" -> return none
+    const ends = pipe_ends(p, symbol)
+    if from == ends[0] -> return ends[1]
+    if from == ends[1] -> return ends[0]
+    return none
+
+func closed_loop(var p: Point, grid: Grid) PointSet | none
+    var seen = PointSet.new()
+    seen.insert(p)
+    var links = [c for c in connections(p, grid) if is_wire(c, grid)]
+    if links.length() == 0 -> return none
+    var from = links[0]
+    loop
+        var next = next_point(p, from, grid) else return none
+        from = p
+        seen.insert(from)
+        p = next
+        if p in seen -> return seen^
+    return none
+
+func closed_count(cells: List(Point), grid: Grid) int
+    var count = 0
+    var loop_points = PointSet.new()
+    for p in cells
+        if p in loop_points -> continue
+        var cycle = closed_loop(p, grid) else continue
+        count += 1
+        loop_points = loop_points.union(cycle)
+    return count
+
+func solve(grid: Grid) Grid | none
+    var seed_from = find_seed(grid)
+    if seed_from is none
+        if has_dots(grid) -> return none
+        return clone_grid(grid)
+    var (seed, from) = seed_from else panic
+    var opts = options(seed, from, grid) else return none
+    for symbol in opts
+        var guess = clone_grid(grid)
+        guess[seed.y][seed.x] = symbol
+        var filled = propagate(guess^)
+        if filled is none -> continue
+        guess = filled^
+        var closed = closed_count(changed_cells(grid, guess), guess)
+        if closed == 1 and not has_dots(guess) -> return guess^
+        if closed > 0 -> continue
+        var res = solve(guess)
+        if res is none -> continue
+        return res^
+    return none
+
+func day09_part1(input: StringView) i64
+    return score(parse_grid(input))
+
+func day09_part2(input: StringView) i64
+    var solved = solve(parse_grid(input)) else panic "no solution"
+    return score(solved)
+
+func day09()
+    const input = puzzle_input()
+    print(day09_part1(input.view()))
+    print(day09_part2(input.view()))
+
+day09()

@@ -1,4 +1,6 @@
+import std.collections.{SetWith}
 import std.files
+import std.hash.{Default}
 
 func puzzle_input() String
     return std.files.read_text("/dev/stdin") catch -> panic "cannot read puzzle input from stdin"
@@ -20,14 +22,18 @@ struct Point
     func /(imm self: Point, imm divisor: int) Point
         return Point{x = self.x / divisor, y = self.y / divisor}
 
-    func ==(imm left: Point, imm right: Point) bool -> left.x == right.x and left.y == right.y
-    func <>(imm left: Point, imm right: Point) bool -> not (left == right)
-    func <(imm left: Point, imm right: Point) bool -> left.x < right.x or (left.x == right.x and left.y < right.y)
-    func <=(imm left: Point, imm right: Point) bool -> not (right < left)
-    func >(imm left: Point, imm right: Point) bool -> right < left
-    func >=(imm left: Point, imm right: Point) bool -> not (left < right)
+    pub func ==(imm left: Point, imm right: Point) bool -> left.x == right.x and left.y == right.y
+    pub func <>(imm left: Point, imm right: Point) bool -> not (left == right)
+    pub func <(imm left: Point, imm right: Point) bool -> left.x < right.x or (left.x == right.x and left.y < right.y)
+    pub func <=(imm left: Point, imm right: Point) bool -> not (right < left)
+    pub func >(imm left: Point, imm right: Point) bool -> right < left
+    pub func >=(imm left: Point, imm right: Point) bool -> not (left < right)
+    pub func hash(imm key: Point) u64 -> Default((int, int)).hash((key.x, key.y))
+    pub func equal(imm left: Point, imm right: Point) bool -> left == right
 
     func rotate(imm self: Point) Point
         return Point{x = -self.y, y = self.x}
+
+static PointSet = SetWith(Point, Point)
 
 converter(imm point: Point) String -> "${point.x},${point.y}"
