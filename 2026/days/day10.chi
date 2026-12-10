@@ -1,0 +1,150 @@
+import std.math.{cos}
+import std.iteration.{zip}
+func get_starts(input: List(List(String))) List(Point)
+    var starts = List(Point).new()
+    for (y, row) in enumerate(input)
+        for (x, c) in enumerate(row)
+            if c == "@" -> starts.append((Point{x=x, y=y}))
+
+    return starts^
+
+func get_ends(input:  List(List(String))) List(Point)
+    var ends = List(Point).new()
+    for (y, row) in enumerate(input)
+        for (x, c) in enumerate(row)
+            if c == "S" -> ends.append((Point{x=x, y=y}))
+
+    return ends^
+
+func get_on_map(p: Point, map: List(List(String))) String
+    return map[p.y][p.x]
+
+func rec_connecs(p: Point, input: List(List(String)), mut seen: PointSet, mut connec: PointMap(List(Point)))
+    if p in seen -> return
+    seen.insert(p)
+    connec[p] = []
+    for n in neighbours(p)
+        if get_on_map(n, input) == "#" -> continue
+        connec[p].append(n)
+        rec_connecs(n, input, seen, connec)
+
+func get_paths(input: List(List(String))) List(PointMap(List(Point)))
+    var starts = get_starts(input)
+    var paths = List(PointMap(List(Point))).new()
+    for s in starts
+        var connec = PointMap(List(Point)).new()
+        var seen = PointSet.new()
+        rec_connecs(s, input, seen, connec)
+        paths.append(connec^)
+    return paths^
+
+# func get_levels(input: StringView) StringView
+#     var levels = List(List(PointMap(List(Point)))).new()
+#     for inp in input.split("\n\n")
+#         levels.append(get_paths(inp))
+#     return levels^
+
+func lowest_cost(start: Point, ends: List(Point), connec: PointMap(List(Point))) int
+    var stack = Deque((Point, int)).new()
+    var seen = PointSet.new()
+    stack.push_front((start, 0))
+    loop
+        if stack.length() == 0 -> panic
+        var (p, dst) = stack.pop_back() else panic
+        if p in seen -> continue
+        dst += 1
+        seen.insert(p)
+        for c in connec[p]
+            if c in ends -> return dst
+            stack.push_front((c, dst))
+
+func solve_level(level:StringView) int
+    var linp = [[String(c) for c in row] for row in level.lines()]
+    var paths = get_paths(linp)
+    var starts = get_starts(linp)
+    var ends = get_ends(linp)
+    var sum = 0
+    for (s, p) in zip(starts, paths)
+        var cost = lowest_cost(s, ends, p)
+        sum += cost
+    return sum
+
+func cost_map(ends: List(Point), connec: PointMap(List(Point))) PointMap(int)
+    var stack = Deque((Point, int)).new()
+    var seen = PointSet.new()
+    var costs = PointMap(int).new()
+    for e in ends
+        stack.push_front((e, 0))
+    loop
+        if stack.length() == 0 -> return costs^
+        var (p, dst) = stack.pop_back() else panic
+        if p in seen -> continue
+        costs[p] = dst
+        dst += 1
+
+        seen.insert(p)
+        for c in connec[p]
+            stack.push_front((c, dst))
+
+func day10_part1(input: StringView) i64
+    var levels = [l for l in input.split("\n\n")]
+    var sum:i64 = 1
+    for l in levels
+        sum *= solve_level(l)
+
+    return sum
+
+static directions =[Point{x=1, y=0}, Point{x=0, y=1}, Point{x=-1, y=0}, Point{x=0, y=1}]
+
+
+func get_optimal_move(pos: List(Point), costs: PointMap(int)) Point
+    var lowest = 10000000
+    var low_d = Point{x=0,y=0}
+    for d in directions
+        var c = 0
+        for p in pos
+            var pd = p+d
+            c += if pd in costs
+                costs[pd]
+            else
+                costs[p]
+        if c < lowest
+            low_d = d
+            lowest = c
+            print(lowest)
+    return low_d
+func day10_part2(input: StringView) i64
+    var levels = [l for l in input.split("\n\n")]
+
+    var sum:i64 = 1
+    for l in levels
+        var linp = [[String(c) for c in row] for row in l.lines()]
+        var paths = PointMap(List(Point)).new()
+        for p in get_paths(linp)
+            for (k,v) in p
+                paths.insert(k,v.clone())
+        var pos = get_starts(linp)
+        var ends = get_ends(linp)
+        var cmap = cost_map(ends, paths)
+        var step = 0
+        loop
+            var move = get_optimal_move(pos, cmap)
+            pos = [if p+move in paths[p] -> p + move else p for p in pos]
+            step += 1
+            if step > 10
+                for p in pos
+                    linp[p.y][p.x] = "@"
+                for line in linp
+                    print(line)
+                panic "Too many steps"
+            if pos == ends -> break
+        sum *= step
+
+    return sum
+
+func day10()
+    const input = puzzle_input()
+    # print(day10_part1(input.view()))
+    print(day10_part2(input.view()))
+
+day10()

@@ -1,4 +1,4 @@
-import std.collections.{SetWith}
+import std.collections.{MapWith, SetWith}
 import std.files
 import std.hash.{Default}
 
@@ -35,5 +35,6 @@ struct Point
         return Point{x = -self.y, y = self.x}
 
 static PointSet = SetWith(Point, Point)
+func PointMap(static V: type) type -> MapWith(Point, V, Point)
 
 converter(imm point: Point) String -> "${point.x},${point.y}"
