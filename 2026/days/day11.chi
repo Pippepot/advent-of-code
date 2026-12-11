@@ -1,0 +1,121 @@
+import std.range.{Range}
+import std.iteration.{count}
+import std.iteration.{reverse}
+import std.text.{parse_i64}
+func day11_part1(input: StringView, var acc:i64) i64
+    for l in input.lines()
+        var sp = l.split(" ")
+        var sp1 = sp[2].trim()
+        var op = sp[3].trim()
+        var sp2 = sp[4].trim()
+        var frst = if sp1 == "acc" -> acc else parse_i64(sp1) catch -> panic
+        var scnd = if sp2 == "acc" -> acc else parse_i64(sp2) catch -> panic
+        if "if" in l
+            var sp3 = sp[6].trim()
+            var sp4 = sp[7].trim()
+            var sp5 = sp[8].trim()
+            var c1 = if sp3 == "acc" -> acc else parse_i64(sp3) catch -> panic
+            var c2 = if sp5 == "acc" -> acc else parse_i64(sp5) catch -> panic
+            if sp4 == "<" and c1 >= c2 -> continue
+            if sp4 == ">" and c1 <= c2 -> continue
+        var add = if op == "+" -> frst + scnd else frst - scnd
+        acc = add
+    
+    return acc
+
+
+
+func day11_part2(input: StringView) int
+    var imin:i64 = -9223372036854775808
+    var imax:i64 = 9223372036854775807
+    var ranges:List((i64, i64, i64)) = [(imin, imax, 1)]
+    for (i, l) in enumerate(input.lines())
+        # print(float(i) / float(input.lines().length()))
+        var sp = l.split(" ")
+        var sp1 = sp[2].trim()
+        var op = sp[3].trim()
+        var sp2 = sp[4].trim()
+        # var frst = if sp1 == "acc" -> acc else parse_i64(sp1) catch -> panic
+        # var scnd = if sp2 == "acc" -> acc else parse_i64(sp2) catch -> panic
+        # var acc2 = acc
+        # if sp1 == "acc"
+        #     var add = if op == "+" -> frst - scnd else frst + scnd
+        #     acc2 = add
+        # if sp2 == "acc"
+        #     var add = if op == "+" -> frst - scnd else -scnd + frst
+        #     acc2 = add
+        # if "if" in l
+        #     var sp3 = sp[6].trim()
+        #     var sp4 = sp[7].trim()
+        #     var sp5 = sp[8].trim()
+        #     var c1 = if sp3 == "acc" -> acc2 else parse_i64(sp3) catch -> panic
+        #     var c2 = if sp5 == "acc" -> acc2 else parse_i64(sp5) catch -> panic
+        #     if sp4 == "<" and c1 < c2
+        #         toadd.insert(acc2)
+        #     if sp4 == ">" and c1 > c2
+        #         toadd.insert(acc2)
+            
+        #     c1 = if sp3 == "acc" -> acc else parse_i64(sp3) catch -> panic
+        #     c2 = if sp5 == "acc" -> acc else parse_i64(sp5) catch -> panic
+        #     if sp4 == "<" and c1 >= c2
+        #         toadd.insert(acc)
+        #     if sp4 == ">" and c1 <= c2
+        #         toadd.insert(acc)
+        # else
+        if sp1 == "acc"
+            if op == "+"
+                var add = parse_int(sp2) catch -> panic
+                ranges = [(wrap(i64, r.0 + add), truncate(i64, r.1) + add, r[2]) for r in ranges]
+            else
+                var add = -parse_int(sp2)
+                ranges = [(truncate(i64,r.0) + add, truncate(i64, r.1) + add, r[2]) for r in ranges]
+        if sp2 == "acc"
+            if op == "+"
+                var add = parse_int(sp1)
+                ranges = [(truncate(i64, r.1) + add, truncate(i64, r.1) + add, r[2]) for r in ranges]
+            else
+                var add = parse_int(sp2)
+
+            # 4769 - 2385 ==  + acc
+            # acc1 - -359 == acc
+            # 3394 + acc1 == acc
+            # acc == -acc1 + 4769
+            # 3993 + acc = acc2
+            
+            
+            # print(acc)
+    
+    for r in ranges
+        if r[0] <= 2026 and r[1] >= 2026 -> return r[2]
+    return -1
+
+# func day11test(input: StringView)
+#     for i in [412, 415, 416, 421, 422, 423, 424, 429, 430, 433, 438, 441, 442, 447, 448, 449, 450, 455, 456, 459, 460, 463, 464, 469, 470, 471, 472, 477, 478, 481, 486, 489, 490, 495, 496, 497, 498, 503, 504, 507]
+#         var acc:i64 = i
+#         for l in input.lines()
+#             var sp = l.split(" ")
+#             var sp1 = sp[2].trim()
+#             var op = sp[3].trim()
+#             var sp2 = sp[4].trim()
+#             ref frst = if sp1 == "acc" -> acc else parse_i64(sp1) catch -> panic
+#             ref scnd = if sp2 == "acc" -> acc else parse_i64(sp2) catch -> panic
+#             if "if" in l
+#                 var sp3 = sp[6].trim()
+#                 var sp4 = sp[7].trim()
+#                 var sp5 = sp[8].trim()
+#                 ref c1 = if sp3 == "acc" -> acc else parse_i64(sp3) catch -> panic
+#                 ref c2 = if sp5 == "acc" -> acc else parse_i64(sp5) catch -> panic
+#                 if sp4 == "<" and c1 >= c2 -> continue
+#                 if sp4 == ">" and c1 <= c2 -> continue
+#             var add = if op == "+" -> frst + scnd else frst - scnd
+#             print("${frst}, ${scnd}")
+#             acc = add
+        
+#         print(acc)
+func day11()
+    const input = puzzle_input()
+    # day11test(input)
+    print(day11_part1(input.view(), 2026))
+    print(day11_part2(input.view()))
+
+day11()
